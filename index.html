@@ -1,0 +1,1301 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DroidCtrl — Android Manager</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;500;700&family=Syne:wght@400;700;800&display=swap" rel="stylesheet">
+<style>
+/* ── Reset & Base ─────────────────────────────────────── */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --bg:        #080b10;
+  --surface:   #0e1219;
+  --surface2:  #141920;
+  --row:       #111620;
+  --row-alt:   #131a24;
+  --border:    #1e2636;
+  --accent:    #00f0c8;
+  --accent2:   #7c6dff;
+  --danger:    #ff3d5a;
+  --warn:      #ffb627;
+  --success:   #00e676;
+  --text:      #dce4f0;
+  --muted:     #52637a;
+  --dim:       #2a3448;
+  --font-mono: 'JetBrains Mono', monospace;
+  --font-disp: 'Syne', sans-serif;
+  --radius:    6px;
+}
+
+html, body {
+  height: 100%;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-mono);
+  font-size: 13px;
+  line-height: 1.6;
+  overflow: hidden;
+}
+
+/* ── Scrollbar ────────────────────────────────────────── */
+::-webkit-scrollbar { width: 6px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--dim); border-radius: 3px; }
+::-webkit-scrollbar-thumb:hover { background: var(--muted); }
+
+/* ── Layout ───────────────────────────────────────────── */
+#app { display: flex; flex-direction: column; height: 100vh; }
+
+/* ── Header ───────────────────────────────────────────── */
+header {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 0 24px;
+  height: 56px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+  flex-shrink: 0;
+  position: relative;
+}
+header::before {
+  content: '';
+  position: absolute;
+  left: 0; top: 0; bottom: 0;
+  width: 3px;
+  background: var(--accent);
+}
+.logo {
+  font-family: var(--font-disp);
+  font-size: 18px;
+  font-weight: 800;
+  letter-spacing: -0.5px;
+  color: var(--text);
+}
+.logo span { color: var(--accent); }
+.header-sub {
+  font-size: 10px;
+  color: var(--muted);
+  letter-spacing: 0.05em;
+}
+.header-right { margin-left: auto; display: flex; align-items: center; gap: 12px; }
+
+/* connection badge */
+.conn-badge {
+  display: flex; align-items: center; gap: 6px;
+  padding: 4px 10px;
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  color: var(--muted);
+  transition: all .3s;
+}
+.conn-badge.connected { border-color: var(--success); color: var(--success); }
+.conn-badge.connected .dot { background: var(--success); box-shadow: 0 0 6px var(--success); }
+.conn-badge.error { border-color: var(--danger); color: var(--danger); }
+.conn-badge.error .dot { background: var(--danger); }
+.dot {
+  width: 7px; height: 7px;
+  border-radius: 50%;
+  background: var(--muted);
+  transition: all .3s;
+}
+
+/* ── Body ─────────────────────────────────────────────── */
+.body { display: flex; flex: 1; overflow: hidden; }
+
+/* ── Sidebar ──────────────────────────────────────────── */
+nav {
+  width: 180px;
+  background: var(--surface);
+  border-right: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  padding: 8px 0;
+}
+.nav-item {
+  display: flex; align-items: center; gap: 10px;
+  padding: 11px 20px;
+  cursor: pointer;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  transition: all .15s;
+  border-left: 2px solid transparent;
+  user-select: none;
+}
+.nav-item:hover { color: var(--text); background: var(--surface2); }
+.nav-item.active { color: var(--accent); border-left-color: var(--accent); background: var(--surface2); }
+.nav-icon { font-size: 14px; width: 18px; text-align: center; }
+nav .spacer { flex: 1; }
+.nav-version { padding: 12px 20px; font-size: 10px; color: var(--dim); }
+
+/* ── Content ──────────────────────────────────────────── */
+main {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--bg);
+}
+
+/* ── Section ──────────────────────────────────────────── */
+.section { display: none; flex-direction: column; height: 100%; overflow: hidden; }
+.section.active { display: flex; }
+
+.section-header {
+  display: flex; align-items: center; gap: 10px;
+  padding: 16px 24px 12px;
+  border-bottom: 1px solid var(--border);
+  flex-shrink: 0;
+}
+.section-header h2 {
+  font-family: var(--font-disp);
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--text);
+  letter-spacing: -0.3px;
+}
+.section-header .badge {
+  font-size: 10px;
+  padding: 2px 8px;
+  border-radius: 10px;
+  background: var(--dim);
+  color: var(--muted);
+  letter-spacing: 0.05em;
+}
+
+/* ── Connect Screen ───────────────────────────────────── */
+#connect-screen {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0;
+  padding: 40px;
+  text-align: center;
+}
+.connect-icon {
+  font-size: 64px;
+  margin-bottom: 24px;
+  opacity: 0.4;
+  animation: pulse 2.5s ease-in-out infinite;
+}
+@keyframes pulse { 0%,100%{opacity:.3} 50%{opacity:.6} }
+.connect-title {
+  font-family: var(--font-disp);
+  font-size: 28px;
+  font-weight: 800;
+  color: var(--text);
+  margin-bottom: 10px;
+}
+.connect-sub {
+  color: var(--muted);
+  font-size: 12px;
+  max-width: 440px;
+  line-height: 1.8;
+  margin-bottom: 32px;
+}
+.connect-steps {
+  display: flex;
+  gap: 12px;
+  margin-bottom: 36px;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+.step {
+  display: flex; align-items: flex-start; gap: 10px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 12px 16px;
+  text-align: left;
+  max-width: 170px;
+}
+.step-num {
+  width: 22px; height: 22px;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--bg);
+  font-size: 11px;
+  font-weight: 700;
+  display: flex; align-items: center; justify-content: center;
+  flex-shrink: 0;
+}
+.step-text { font-size: 11px; color: var(--muted); line-height: 1.5; }
+
+/* ── Buttons ──────────────────────────────────────────── */
+.btn {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 9px 18px;
+  border: none; border-radius: var(--radius);
+  font-family: var(--font-mono);
+  font-size: 11px; font-weight: 500;
+  letter-spacing: 0.06em;
+  cursor: pointer;
+  transition: all .15s;
+  text-transform: uppercase;
+}
+.btn-accent { background: var(--accent); color: var(--bg); }
+.btn-accent:hover { background: #00d4b0; transform: translateY(-1px); box-shadow: 0 4px 16px rgba(0,240,200,.25); }
+.btn-ghost { background: transparent; color: var(--muted); border: 1px solid var(--border); }
+.btn-ghost:hover { color: var(--text); border-color: var(--muted); }
+.btn-danger { background: transparent; color: var(--danger); border: 1px solid var(--dim); }
+.btn-danger:hover { background: var(--danger); color: white; }
+.btn-success { background: transparent; color: var(--success); border: 1px solid var(--dim); }
+.btn-success:hover { background: var(--success); color: var(--bg); }
+.btn-warn { background: transparent; color: var(--warn); border: 1px solid var(--dim); }
+.btn-warn:hover { background: var(--warn); color: var(--bg); }
+.btn:disabled { opacity: 0.35; cursor: not-allowed; transform: none !important; }
+.btn-sm { padding: 5px 12px; font-size: 10px; }
+
+/* ── Search bar ───────────────────────────────────────── */
+.search-bar {
+  display: flex; align-items: center; gap: 8px;
+  padding: 10px 24px;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface);
+  flex-shrink: 0;
+}
+.search-icon { color: var(--muted); font-size: 14px; }
+.search-input {
+  flex: 1;
+  background: transparent;
+  border: none; outline: none;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--text);
+  caret-color: var(--accent);
+}
+.search-input::placeholder { color: var(--dim); }
+.search-count { font-size: 10px; color: var(--dim); }
+
+/* ── Table ────────────────────────────────────────────── */
+.table-wrap { flex: 1; overflow-y: auto; }
+.col-head {
+  display: flex; align-items: center;
+  padding: 7px 24px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+  font-size: 10px;
+  color: var(--muted);
+  letter-spacing: 0.08em;
+  position: sticky; top: 0; z-index: 1;
+  flex-shrink: 0;
+}
+.col-pkg  { flex: 1; }
+.col-num  { width: 40px; }
+.col-size { width: 80px; text-align: right; }
+.col-act  { width: 110px; text-align: right; }
+
+.pkg-row {
+  display: flex; align-items: center;
+  padding: 7px 24px;
+  border-bottom: 1px solid var(--border);
+  transition: background .1s;
+  animation: fadeIn .2s ease;
+}
+@keyframes fadeIn { from{opacity:0;transform:translateY(4px)} to{opacity:1;transform:none} }
+.pkg-row:nth-child(odd)  { background: var(--row); }
+.pkg-row:nth-child(even) { background: var(--row-alt); }
+.pkg-row:hover { background: var(--surface2); }
+.pkg-name { flex: 1; color: var(--text); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pkg-num  { width: 40px; color: var(--dim); font-size: 11px; }
+.pkg-size { width: 80px; text-align: right; }
+.pkg-act  { width: 110px; text-align: right; }
+
+/* ── Chip ─────────────────────────────────────────────── */
+.chip {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 3px;
+  font-size: 10px;
+  font-weight: 500;
+}
+.chip-green  { background: rgba(0,230,118,.15); color: var(--success); }
+.chip-yellow { background: rgba(255,182,39,.15); color: var(--warn); }
+.chip-red    { background: rgba(255,61,90,.15);  color: var(--danger); }
+
+/* ── Device section ───────────────────────────────────── */
+.device-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 12px;
+  padding: 20px 24px;
+}
+.device-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 14px 16px;
+}
+.device-card-label { font-size: 10px; color: var(--muted); letter-spacing: 0.08em; margin-bottom: 4px; }
+.device-card-value { font-size: 14px; color: var(--text); font-weight: 500; }
+
+/* ── RAM bar ──────────────────────────────────────────── */
+.ram-bar-wrap {
+  padding: 20px 24px 0;
+}
+.ram-bar-header { display: flex; justify-content: space-between; margin-bottom: 8px; }
+.ram-pct { font-family: var(--font-disp); font-size: 36px; font-weight: 800; color: var(--accent); }
+.ram-detail { font-size: 11px; color: var(--muted); text-align: right; padding-top: 8px; }
+.ram-bar-bg {
+  height: 6px; background: var(--dim); border-radius: 3px; overflow: hidden; margin-bottom: 20px;
+}
+.ram-bar-fill { height: 100%; border-radius: 3px; transition: width .6s ease, background .6s; }
+
+/* ── Log ──────────────────────────────────────────────── */
+.log-panel {
+  background: var(--surface);
+  border-top: 1px solid var(--border);
+  padding: 8px 24px;
+  font-size: 11px;
+  color: var(--muted);
+  display: flex; align-items: center; gap: 8px;
+  flex-shrink: 0;
+  min-height: 34px;
+}
+.log-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--muted); flex-shrink: 0; }
+.log-dot.busy { background: var(--accent); animation: blink .8s infinite; }
+.log-dot.ok   { background: var(--success); }
+.log-dot.err  { background: var(--danger); }
+@keyframes blink { 0%,100%{opacity:1} 50%{opacity:.2} }
+
+/* ── Empty state ──────────────────────────────────────── */
+.empty {
+  flex: 1; display: flex; flex-direction: column;
+  align-items: center; justify-content: center;
+  color: var(--dim); gap: 8px; padding: 40px;
+}
+.empty-icon { font-size: 32px; opacity: .3; }
+
+/* ── Toast ────────────────────────────────────────────── */
+#toast-container {
+  position: fixed; bottom: 24px; right: 24px;
+  display: flex; flex-direction: column; gap: 8px;
+  z-index: 999;
+}
+.toast {
+  padding: 10px 16px;
+  border-radius: var(--radius);
+  font-size: 12px;
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  color: var(--text);
+  animation: slideIn .2s ease;
+  max-width: 300px;
+}
+.toast.success { border-color: var(--success); color: var(--success); }
+.toast.error   { border-color: var(--danger);  color: var(--danger); }
+@keyframes slideIn { from{opacity:0;transform:translateX(20px)} to{opacity:1;transform:none} }
+
+/* ── Overlay ──────────────────────────────────────────── */
+#overlay {
+  display: none;
+  position: fixed; inset: 0;
+  background: rgba(0,0,0,.6);
+  z-index: 100;
+  align-items: center; justify-content: center;
+}
+#overlay.show { display: flex; }
+.modal {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 28px 32px;
+  max-width: 400px; width: 90%;
+  text-align: center;
+}
+.modal h3 { font-family: var(--font-disp); font-size: 17px; margin-bottom: 10px; }
+.modal p  { color: var(--muted); font-size: 12px; margin-bottom: 20px; line-height: 1.7; }
+.modal-btns { display: flex; gap: 8px; justify-content: center; }
+</style>
+</head>
+<body>
+
+<div id="app">
+
+  <!-- ── Header ─────────────────────────────────────── -->
+  <header>
+    <div>
+      <div class="logo">Droid<span>Ctrl</span></div>
+      <div class="header-sub">ANDROID MANAGER · WEBADB</div>
+    </div>
+    <div class="header-right">
+      <div class="conn-badge" id="conn-badge">
+        <div class="dot"></div>
+        <span id="conn-text">NOT CONNECTED</span>
+      </div>
+      <button class="btn btn-accent" id="btn-connect">⚡ Connect Device</button>
+      <button class="btn btn-ghost" id="btn-disconnect" style="display:none">✕ Disconnect</button>
+    </div>
+  </header>
+
+  <!-- ── Body ───────────────────────────────────────── -->
+  <div class="body">
+
+    <!-- Sidebar -->
+    <nav>
+      <div class="nav-item active" data-section="device">
+        <span class="nav-icon">◈</span> DEVICE
+      </div>
+      <div class="nav-item" data-section="ram">
+        <span class="nav-icon">▦</span> RAM
+      </div>
+      <div class="nav-item" data-section="remove">
+        <span class="nav-icon">✕</span> REMOVE
+      </div>
+      <div class="nav-item" data-section="restore">
+        <span class="nav-icon">↩</span> RESTORE
+      </div>
+      <div class="spacer"></div>
+      <div class="nav-version">v1.0 · WebUSB ADB</div>
+    </nav>
+
+    <!-- Main content -->
+    <main id="main-content">
+
+      <!-- ── Connect Screen (shown when not connected) ── -->
+      <div id="connect-screen">
+        <div class="connect-icon">📱</div>
+        <div class="connect-title">Connect Your Android</div>
+        <div class="connect-sub">
+          Uses WebUSB to talk ADB directly from your browser.<br>
+          No installs. No drivers. Chrome only.
+        </div>
+        <div class="connect-steps">
+          <div class="step">
+            <div class="step-num">1</div>
+            <div class="step-text">Enable <strong>USB Debugging</strong> in Developer Options</div>
+          </div>
+          <div class="step">
+            <div class="step-num">2</div>
+            <div class="step-text">Plug phone into PC via <strong>USB cable</strong></div>
+          </div>
+          <div class="step">
+            <div class="step-num">3</div>
+            <div class="step-text">Click Connect and <strong>allow</strong> on your phone</div>
+          </div>
+          <div class="step">
+            <div class="step-num">4</div>
+            <div class="step-text">Tap <strong>"Always Allow"</strong> on the phone dialog</div>
+          </div>
+        </div>
+        <button class="btn btn-accent" id="btn-connect-big" style="font-size:13px;padding:12px 28px">
+          ⚡ Connect Device
+        </button>
+        <div style="margin-top:14px;font-size:11px;color:var(--muted)">
+          Requires Google Chrome or Edge · HTTPS or localhost only
+        </div>
+      </div>
+
+      <!-- ── Device Section ─────────────────────────── -->
+      <div class="section" id="sec-device">
+        <div class="section-header">
+          <h2>Device Info</h2>
+          <span class="badge" id="badge-device">—</span>
+          <button class="btn btn-ghost btn-sm" style="margin-left:auto" onclick="App.loadDevice()">⟳ Refresh</button>
+        </div>
+        <div class="device-grid" id="device-grid">
+          <div class="device-card"><div class="device-card-label">MODEL</div><div class="device-card-value" id="di-model">—</div></div>
+          <div class="device-card"><div class="device-card-label">ANDROID VERSION</div><div class="device-card-value" id="di-android">—</div></div>
+          <div class="device-card"><div class="device-card-label">BUILD</div><div class="device-card-value" id="di-build">—</div></div>
+          <div class="device-card"><div class="device-card-label">SERIAL</div><div class="device-card-value" id="di-serial">—</div></div>
+          <div class="device-card"><div class="device-card-label">SDK</div><div class="device-card-value" id="di-sdk">—</div></div>
+          <div class="device-card"><div class="device-card-label">MANUFACTURER</div><div class="device-card-value" id="di-mfr">—</div></div>
+        </div>
+      </div>
+
+      <!-- ── RAM Section ────────────────────────────── -->
+      <div class="section" id="sec-ram">
+        <div class="section-header">
+          <h2>RAM Manager</h2>
+          <span class="badge" id="badge-ram">—</span>
+          <button class="btn btn-ghost btn-sm" style="margin-left:auto" onclick="App.loadRam()">⟳ Refresh</button>
+        </div>
+        <div class="ram-bar-wrap">
+          <div class="ram-bar-header">
+            <div class="ram-pct" id="ram-pct">—</div>
+            <div class="ram-detail" id="ram-detail">Loading…</div>
+          </div>
+          <div class="ram-bar-bg"><div class="ram-bar-fill" id="ram-bar-fill" style="width:0%"></div></div>
+        </div>
+        <div class="col-head">
+          <div class="col-num">#</div>
+          <div class="col-pkg">PROCESS</div>
+          <div class="col-size">RSS</div>
+          <div class="col-act">ACTION</div>
+        </div>
+        <div class="table-wrap" id="ram-list"></div>
+      </div>
+
+      <!-- ── Remove Section ────────────────────────── -->
+      <div class="section" id="sec-remove">
+        <div class="section-header">
+          <h2>Remove Apps</h2>
+          <span class="badge" id="badge-remove">—</span>
+          <button class="btn btn-ghost btn-sm" style="margin-left:auto" onclick="App.loadPackages()">⟳ Refresh</button>
+        </div>
+        <div class="search-bar">
+          <span class="search-icon">⌕</span>
+          <input class="search-input" id="search-remove" placeholder="Type to filter packages instantly…" autocomplete="off">
+          <span class="search-count" id="search-remove-count"></span>
+          <button class="btn btn-ghost btn-sm" onclick="document.getElementById('search-remove').value='';App.filterPackages()">✕</button>
+        </div>
+        <div class="col-head">
+          <div class="col-num">#</div>
+          <div class="col-pkg">PACKAGE NAME</div>
+          <div class="col-act">ACTION</div>
+        </div>
+        <div class="table-wrap" id="remove-list"></div>
+      </div>
+
+      <!-- ── Restore Section ───────────────────────── -->
+      <div class="section" id="sec-restore">
+        <div class="section-header">
+          <h2>Restore Apps</h2>
+          <span class="badge" id="badge-restore">—</span>
+          <button class="btn btn-ghost btn-sm" style="margin-left:auto" onclick="App.loadRemoved()">⟳ Refresh</button>
+        </div>
+        <div class="search-bar">
+          <span class="search-icon">⌕</span>
+          <input class="search-input" id="search-restore" placeholder="Type to filter removed packages…" autocomplete="off">
+          <span class="search-count" id="search-restore-count"></span>
+          <button class="btn btn-ghost btn-sm" onclick="document.getElementById('search-restore').value='';App.filterRemoved()">✕</button>
+        </div>
+        <div class="col-head">
+          <div class="col-num">#</div>
+          <div class="col-pkg">PACKAGE NAME</div>
+          <div class="col-act">ACTION</div>
+        </div>
+        <div class="table-wrap" id="restore-list"></div>
+      </div>
+
+    </main>
+  </div>
+
+  <!-- Status bar -->
+  <div class="log-panel">
+    <div class="log-dot" id="log-dot"></div>
+    <span id="log-text">Ready — connect a device to begin</span>
+  </div>
+</div>
+
+<!-- Confirm modal -->
+<div id="overlay">
+  <div class="modal">
+    <h3 id="modal-title">Confirm</h3>
+    <p id="modal-body"></p>
+    <div class="modal-btns">
+      <button class="btn btn-ghost" onclick="App.modalResolve(false)">Cancel</button>
+      <button class="btn btn-danger" id="modal-confirm-btn" onclick="App.modalResolve(true)">Confirm</button>
+    </div>
+  </div>
+</div>
+
+<!-- Toast container -->
+<div id="toast-container"></div>
+
+<script>
+'use strict';
+
+// ══════════════════════════════════════════════════════
+//  ADB PROTOCOL CONSTANTS
+// ══════════════════════════════════════════════════════
+const A_CNXN = 0x4e584e43;
+const A_AUTH = 0x48545541;
+const A_OPEN = 0x4e45504f;
+const A_OKAY = 0x59414b4f;
+const A_CLSE = 0x45534c43;
+const A_WRTE = 0x45545257;
+
+const AUTH_TOKEN      = 1;
+const AUTH_SIGNATURE  = 2;
+const AUTH_RSAPUBLICKEY = 3;
+
+const ADB_VERSION   = 0x01000001;
+const MAX_PAYLOAD   = 256 * 1024;
+
+// ══════════════════════════════════════════════════════
+//  CRC32
+// ══════════════════════════════════════════════════════
+const CRC_TABLE = (() => {
+  const t = new Uint32Array(256);
+  for (let i = 0; i < 256; i++) {
+    let c = i;
+    for (let j = 0; j < 8; j++) c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1);
+    t[i] = c;
+  }
+  return t;
+})();
+
+function crc32(buf) {
+  let c = 0xFFFFFFFF;
+  for (let i = 0; i < buf.length; i++) c = CRC_TABLE[(c ^ buf[i]) & 0xFF] ^ (c >>> 8);
+  return (c ^ 0xFFFFFFFF) >>> 0;
+}
+
+// ══════════════════════════════════════════════════════
+//  RSA KEY (Web Crypto → ADB format)
+// ══════════════════════════════════════════════════════
+const KEY_STORAGE = 'droidctrl_rsa';
+
+async function getOrCreateKey() {
+  const stored = localStorage.getItem(KEY_STORAGE);
+  if (stored) {
+    const { priv, pub } = JSON.parse(stored);
+    const privateKey = await crypto.subtle.importKey(
+      'pkcs8', b64ToBuffer(priv),
+      { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-1' },
+      false, ['sign']
+    );
+    return { privateKey, pubKeyAdb: pub };
+  }
+  const kp = await crypto.subtle.generateKey(
+    { name: 'RSASSA-PKCS1-v1_5', modulusLength: 2048, publicExponent: new Uint8Array([1,0,1]), hash: 'SHA-1' },
+    true, ['sign', 'verify']
+  );
+  const privBuf  = await crypto.subtle.exportKey('pkcs8', kp.privateKey);
+  const pubBuf   = await crypto.subtle.exportKey('spki',  kp.publicKey);
+  const pubAdb   = spkiToAdbPubKey(pubBuf);
+  localStorage.setItem(KEY_STORAGE, JSON.stringify({
+    priv: bufToB64(privBuf),
+    pub:  pubAdb
+  }));
+  return { privateKey: kp.privateKey, pubKeyAdb: pubAdb };
+}
+
+// Convert SPKI public key to ADB RSA public key format
+function spkiToAdbPubKey(spkiBuf) {
+  // ADB public key = base64(struct { uint32 modulus_size_words; uint32 n0inv; uint32[64] n; uint32[64] rr; uint32 exponent; } ) + " user@host\0"
+  const spki = new Uint8Array(spkiBuf);
+  // Extract modulus from SPKI (DER encoded)
+  // SPKI structure: SEQUENCE { SEQUENCE { OID, NULL }, BIT STRING { SEQUENCE { INTEGER(n), INTEGER(e) } } }
+  let offset = 0;
+  // Skip outer SEQUENCE
+  offset = skipDerTag(spki, offset);
+  // Skip algorithm SEQUENCE
+  offset = skipDerTlv(spki, offset);
+  // BIT STRING tag
+  offset++; // tag 0x03
+  const bsLen = getDerLength(spki, offset);
+  offset += bsLen.bytesRead + 1; // skip unused bits byte
+  // Inner SEQUENCE
+  offset = skipDerTag(spki, offset);
+  // INTEGER (modulus)
+  offset++; // tag 0x02
+  const modLenInfo = getDerLength(spki, offset);
+  offset += modLenInfo.bytesRead;
+  let modulus = spki.slice(offset, offset + modLenInfo.value);
+  // Remove leading zero if present
+  if (modulus[0] === 0) modulus = modulus.slice(1);
+
+  // Build ADB key struct (little-endian)
+  const MODULUS_WORDS = 64; // 2048-bit / 32
+  const KEY_LEN_WORDS = MODULUS_WORDS;
+
+  const n = new Uint32Array(MODULUS_WORDS);
+  // Fill n from modulus bytes (big-endian bytes → little-endian uint32 words)
+  const modPadded = new Uint8Array(MODULUS_WORDS * 4);
+  modPadded.set(modulus, modPadded.length - modulus.length);
+  for (let i = 0; i < MODULUS_WORDS; i++) {
+    const byteOffset = (MODULUS_WORDS - 1 - i) * 4;
+    n[i] = (modPadded[byteOffset + 3] |
+             (modPadded[byteOffset + 2] << 8) |
+             (modPadded[byteOffset + 1] << 16) |
+             (modPadded[byteOffset]     << 24)) >>> 0;
+  }
+
+  // n0inv = -n[0]^-1 mod 2^32
+  const n0inv = modInv32(n[0]);
+
+  // rr = 2^(2*2048) mod n  (Montgomery R^2) — approximate with zeros is OK for auth token signing
+  const rr = new Uint32Array(MODULUS_WORDS);
+
+  const buf = new ArrayBuffer(4 + 4 + MODULUS_WORDS * 4 + MODULUS_WORDS * 4 + 4);
+  const dv  = new DataView(buf);
+  dv.setUint32(0, KEY_LEN_WORDS, true);
+  dv.setUint32(4, n0inv, true);
+  for (let i = 0; i < MODULUS_WORDS; i++) dv.setUint32(8 + i * 4, n[i], true);
+  for (let i = 0; i < MODULUS_WORDS; i++) dv.setUint32(8 + MODULUS_WORDS * 4 + i * 4, rr[i], true);
+  dv.setUint32(8 + MODULUS_WORDS * 8, 65537, true);
+
+  return bufToB64(buf) + ' droidctrl@web\0';
+}
+
+function modInv32(a) {
+  // Extended Euclidean for -a^-1 mod 2^32
+  let x = 1n, b = BigInt(a >>> 0), m = 0x100000000n;
+  for (let i = 0; i < 31; i++) { x = x * b % m; b = b * b % m; }
+  return Number((m - x) & 0xFFFFFFFFn);
+}
+
+// DER helpers
+function skipDerTag(buf, off) { return off + 1; }
+function skipDerTlv(buf, off) {
+  off++; // skip tag
+  const li = getDerLength(buf, off);
+  return off + li.bytesRead + li.value;
+}
+function getDerLength(buf, off) {
+  if (buf[off] < 0x80) return { value: buf[off], bytesRead: 1 };
+  const n = buf[off] & 0x7F; off++;
+  let v = 0;
+  for (let i = 0; i < n; i++) v = (v << 8) | buf[off + i];
+  return { value: v, bytesRead: n + 1 };
+}
+
+// ══════════════════════════════════════════════════════
+//  WEBADB CLASS
+// ══════════════════════════════════════════════════════
+class WebADB {
+  constructor() {
+    this.device = null;
+    this.iface  = null;
+    this.epIn   = null;
+    this.epOut  = null;
+    this.localId  = 1;
+    this.streams  = new Map(); // localId → { resolve, chunks }
+    this._readLoop = false;
+  }
+
+  async connect() {
+    // Request any Android device
+    const device = await navigator.usb.requestDevice({ filters: [] });
+    await device.open();
+
+    // Find ADB interface (class 0xFF, subclass 0x42, protocol 0x01)
+    let iface = null, epIn = null, epOut = null;
+    for (const cfg of device.configurations) {
+      for (const intf of cfg.interfaces) {
+        for (const alt of intf.alternates) {
+          if (alt.interfaceClass === 0xFF && alt.interfaceSubclass === 0x42 && alt.interfaceProtocol === 0x01) {
+            iface = intf;
+            for (const ep of alt.endpoints) {
+              if (ep.type === 'bulk') {
+                if (ep.direction === 'in')  epIn  = ep;
+                if (ep.direction === 'out') epOut = ep;
+              }
+            }
+          }
+        }
+      }
+    }
+    if (!iface) throw new Error('No ADB interface found. Enable USB Debugging on device.');
+
+    await device.selectConfiguration(1);
+    await device.claimInterface(iface.interfaceNumber);
+
+    this.device = device;
+    this.iface  = iface;
+    this.epIn   = epIn;
+    this.epOut  = epOut;
+    this._readLoop = true;
+
+    // Handshake
+    await this._sendMsg(A_CNXN, ADB_VERSION, MAX_PAYLOAD, 'host::droidctrl\0');
+
+    // Start read loop
+    this._runReadLoop();
+
+    // Wait for AUTH or CNXN response
+    await this._waitForConnect();
+  }
+
+  async _waitForConnect() {
+    const { privateKey, pubKeyAdb } = await getOrCreateKey();
+    return new Promise((resolve, reject) => {
+      this._connectResolve = resolve;
+      this._connectReject  = reject;
+      this._privateKey     = privateKey;
+      this._pubKeyAdb      = pubKeyAdb;
+      setTimeout(() => reject(new Error('Connection timeout')), 15000);
+    });
+  }
+
+  async _runReadLoop() {
+    while (this._readLoop) {
+      try {
+        const result = await this.device.transferIn(this.epIn.endpointNumber, 24);
+        if (result.status !== 'ok') break;
+        const header = new DataView(result.data.buffer);
+        const cmd    = header.getUint32(0,  true);
+        const arg0   = header.getUint32(4,  true);
+        const arg1   = header.getUint32(8,  true);
+        const dlen   = header.getUint32(12, true);
+        // const dcrc = header.getUint32(16, true);
+
+        let data = new Uint8Array(0);
+        if (dlen > 0) {
+          const dr = await this.device.transferIn(this.epIn.endpointNumber, dlen);
+          data = new Uint8Array(dr.data.buffer);
+        }
+
+        await this._handleMsg(cmd, arg0, arg1, data);
+      } catch (e) {
+        if (this._readLoop) console.error('Read error:', e);
+        break;
+      }
+    }
+  }
+
+  async _handleMsg(cmd, arg0, arg1, data) {
+    if (cmd === A_AUTH) {
+      if (arg0 === AUTH_TOKEN) {
+        // Try signing first (if key already authorized)
+        try {
+          const sig = await crypto.subtle.sign(
+            { name: 'RSASSA-PKCS1-v1_5' },
+            this._privateKey, data
+          );
+          await this._sendMsg(A_AUTH, AUTH_SIGNATURE, 0, new Uint8Array(sig));
+        } catch (e) {
+          // Send public key
+          await this._sendMsg(A_AUTH, AUTH_RSAPUBLICKEY, 0, this._pubKeyAdb);
+        }
+      }
+    } else if (cmd === A_CNXN) {
+      this._connectResolve && this._connectResolve();
+    } else if (cmd === A_OKAY) {
+      const stream = this.streams.get(arg1);
+      if (stream) stream.remoteId = arg0;
+    } else if (cmd === A_WRTE) {
+      const stream = this.streams.get(arg1);
+      if (stream) {
+        stream.chunks.push(data);
+        await this._sendMsg(A_OKAY, arg1, arg0, '');
+      }
+    } else if (cmd === A_CLSE) {
+      const stream = this.streams.get(arg1);
+      if (stream) {
+        this.streams.delete(arg1);
+        stream.resolve(stream.chunks);
+      }
+    }
+  }
+
+  async shell(cmd) {
+    const localId = this.localId++;
+    const chunks  = await new Promise((resolve, reject) => {
+      this.streams.set(localId, { resolve, reject, chunks: [], remoteId: 0 });
+      this._sendMsg(A_OPEN, localId, 0, 'shell:' + cmd + '\0');
+      setTimeout(() => {
+        if (this.streams.has(localId)) {
+          this.streams.delete(localId);
+          reject(new Error('Shell timeout: ' + cmd));
+        }
+      }, 30000);
+    });
+    // Concatenate all chunks
+    const total = chunks.reduce((s, c) => s + c.length, 0);
+    const buf   = new Uint8Array(total);
+    let off = 0;
+    for (const c of chunks) { buf.set(c, off); off += c.length; }
+    return new TextDecoder().decode(buf);
+  }
+
+  async _sendMsg(cmd, arg0, arg1, data) {
+    const dataBytes = typeof data === 'string'
+      ? new TextEncoder().encode(data)
+      : (data instanceof Uint8Array ? data : new Uint8Array(data));
+
+    const header = new ArrayBuffer(24);
+    const dv     = new DataView(header);
+    dv.setUint32(0,  cmd,               true);
+    dv.setUint32(4,  arg0,              true);
+    dv.setUint32(8,  arg1,              true);
+    dv.setUint32(12, dataBytes.length,  true);
+    dv.setUint32(16, crc32(dataBytes),  true);
+    dv.setUint32(20, (cmd ^ 0xFFFFFFFF) >>> 0, true);
+
+    await this.device.transferOut(this.epOut.endpointNumber, header);
+    if (dataBytes.length > 0) {
+      await this.device.transferOut(this.epOut.endpointNumber, dataBytes.buffer);
+    }
+  }
+
+  async disconnect() {
+    this._readLoop = false;
+    try { await this.device.close(); } catch {}
+    this.device = null;
+  }
+}
+
+// ══════════════════════════════════════════════════════
+//  UTILITY
+// ══════════════════════════════════════════════════════
+function bufToB64(buf) {
+  return btoa(String.fromCharCode(...new Uint8Array(buf)));
+}
+function b64ToBuffer(b64) {
+  const bin = atob(b64);
+  const buf = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) buf[i] = bin.charCodeAt(i);
+  return buf.buffer;
+}
+
+// ══════════════════════════════════════════════════════
+//  APP CONTROLLER
+// ══════════════════════════════════════════════════════
+const App = (() => {
+  let adb = null;
+  let allPackages = [];
+  let allRemoved  = [];
+  let modalResolveF = null;
+
+  // ── Navigation ────────────────────────────────────
+  function initNav() {
+    document.querySelectorAll('.nav-item').forEach(el => {
+      el.addEventListener('click', () => {
+        document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+        el.classList.add('active');
+        const sec = el.dataset.section;
+        document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+        document.getElementById('sec-' + sec).classList.add('active');
+        if (adb) {
+          if (sec === 'device')  loadDevice();
+          if (sec === 'ram')     loadRam();
+          if (sec === 'remove')  loadPackages();
+          if (sec === 'restore') loadRemoved();
+        }
+      });
+    });
+  }
+
+  // ── Log ───────────────────────────────────────────
+  function log(msg, state = 'idle') {
+    document.getElementById('log-text').textContent = msg;
+    const dot = document.getElementById('log-dot');
+    dot.className = 'log-dot' + (state === 'busy' ? ' busy' : state === 'ok' ? ' ok' : state === 'err' ? ' err' : '');
+  }
+
+  // ── Toast ─────────────────────────────────────────
+  function toast(msg, type = '') {
+    const el = document.createElement('div');
+    el.className = 'toast ' + type;
+    el.textContent = msg;
+    document.getElementById('toast-container').appendChild(el);
+    setTimeout(() => el.remove(), 3500);
+  }
+
+  // ── Modal ─────────────────────────────────────────
+  function confirm(title, body, btnLabel = 'Confirm', btnClass = 'btn-danger') {
+    document.getElementById('modal-title').textContent = title;
+    document.getElementById('modal-body').textContent  = body;
+    const btn = document.getElementById('modal-confirm-btn');
+    btn.className = 'btn ' + btnClass;
+    btn.textContent = btnLabel;
+    document.getElementById('overlay').classList.add('show');
+    return new Promise(r => { modalResolveF = r; });
+  }
+
+  function modalResolve(val) {
+    document.getElementById('overlay').classList.remove('show');
+    if (modalResolveF) { modalResolveF(val); modalResolveF = null; }
+  }
+
+  // ── Connect ───────────────────────────────────────
+  async function connectDevice() {
+    if (!navigator.usb) {
+      toast('WebUSB not supported. Use Chrome or Edge.', 'error');
+      return;
+    }
+    log('Requesting USB device…', 'busy');
+    try {
+      adb = new WebADB();
+      await adb.connect();
+      setConnected(true);
+      log('Connected! Loading device info…', 'ok');
+      toast('Device connected!', 'success');
+      document.getElementById('connect-screen').style.display = 'none';
+      // Load current section
+      const active = document.querySelector('.nav-item.active')?.dataset.section || 'device';
+      document.getElementById('sec-' + active).classList.add('active');
+      loadDevice();
+    } catch (e) {
+      adb = null;
+      log('Connection failed: ' + e.message, 'err');
+      toast(e.message, 'error');
+    }
+  }
+
+  function setConnected(on) {
+    const badge = document.getElementById('conn-badge');
+    const text  = document.getElementById('conn-text');
+    badge.className = 'conn-badge ' + (on ? 'connected' : 'error');
+    text.textContent = on ? 'CONNECTED' : 'DISCONNECTED';
+    document.getElementById('btn-connect').style.display    = on ? 'none' : '';
+    document.getElementById('btn-disconnect').style.display = on ? '' : 'none';
+    if (!on) document.getElementById('connect-screen').style.display = '';
+  }
+
+  async function disconnect() {
+    if (adb) { await adb.disconnect(); adb = null; }
+    setConnected(false);
+    log('Disconnected', 'idle');
+    document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+  }
+
+  // ── Device ────────────────────────────────────────
+  async function loadDevice() {
+    if (!adb) return;
+    log('Loading device info…', 'busy');
+    try {
+      const [model, ver, build, serial, sdk, mfr] = await Promise.all([
+        adb.shell('getprop ro.product.model'),
+        adb.shell('getprop ro.build.version.release'),
+        adb.shell('getprop ro.build.display.id'),
+        adb.shell('getprop ro.serialno'),
+        adb.shell('getprop ro.build.version.sdk'),
+        adb.shell('getprop ro.product.manufacturer'),
+      ]);
+      document.getElementById('di-model').textContent   = model.trim()   || '—';
+      document.getElementById('di-android').textContent = ver.trim()     || '—';
+      document.getElementById('di-build').textContent   = build.trim()   || '—';
+      document.getElementById('di-serial').textContent  = serial.trim()  || '—';
+      document.getElementById('di-sdk').textContent     = sdk.trim()     || '—';
+      document.getElementById('di-mfr').textContent     = mfr.trim()     || '—';
+      document.getElementById('badge-device').textContent = model.trim();
+      log('Device info loaded', 'ok');
+    } catch (e) { log('Error: ' + e.message, 'err'); }
+  }
+
+  // ── RAM ───────────────────────────────────────────
+  async function loadRam() {
+    if (!adb) return;
+    log('Loading RAM info…', 'busy');
+    try {
+      const meminfo = await adb.shell('cat /proc/meminfo');
+      let total = 0, avail = 0;
+      for (const line of meminfo.split('\n')) {
+        if (line.startsWith('MemTotal'))     total = parseInt(line.split(/\s+/)[1]);
+        if (line.startsWith('MemAvailable')) avail = parseInt(line.split(/\s+/)[1]);
+      }
+      const used = total - avail;
+      const pct  = total ? Math.round(used / total * 100) : 0;
+      const color = pct < 60 ? 'var(--success)' : pct < 85 ? 'var(--warn)' : 'var(--danger)';
+
+      document.getElementById('ram-pct').textContent    = pct + '%';
+      document.getElementById('ram-pct').style.color    = color;
+      document.getElementById('ram-detail').textContent = `${Math.round(used/1024)} MB  /  ${Math.round(total/1024)} MB used`;
+      const bar = document.getElementById('ram-bar-fill');
+      bar.style.width      = pct + '%';
+      bar.style.background = color;
+      document.getElementById('badge-ram').textContent  = pct + '% used';
+
+      // Process list via ps
+      const ps = await adb.shell('ps -A');
+      const pids = {};
+      for (const line of ps.split('\n')) {
+        const parts = line.trim().split(/\s+/);
+        if (parts.length < 2) continue;
+        const pid  = parseInt(parts[1]);
+        const name = parts[parts.length - 1];
+        if (!isNaN(pid) && name.includes('.') && !name.startsWith('[')) {
+          pids[pid] = name;
+        }
+      }
+
+      // Batch read VmRSS
+      const pidList = Object.keys(pids);
+      const ramMap  = {};
+      for (let i = 0; i < pidList.length; i += 50) {
+        const chunk = pidList.slice(i, i + 50).join(' ');
+        const out = await adb.shell(
+          `for pid in ${chunk}; do v=$(grep VmRSS /proc/$pid/status 2>/dev/null | awk '{print $2}'); [ -n "$v" ] && echo "$pid:$v"; done`
+        );
+        for (const line of out.split('\n')) {
+          const [p, v] = line.trim().split(':');
+          if (p && v) ramMap[p] = parseInt(v) || 0;
+        }
+      }
+
+      // Aggregate by package
+      const pkgRam = {};
+      for (const [pid, name] of Object.entries(pids)) {
+        const kb = ramMap[pid] || 0;
+        pkgRam[name] = (pkgRam[name] || 0) + kb;
+      }
+
+      const apps = Object.entries(pkgRam)
+        .filter(([,v]) => v > 0)
+        .sort(([,a],[,b]) => b - a);
+
+      const list = document.getElementById('ram-list');
+      list.innerHTML = '';
+      if (!apps.length) {
+        list.innerHTML = '<div class="empty"><div class="empty-icon">◌</div>No processes found</div>';
+      } else {
+        apps.forEach(([pkg, kb], i) => {
+          const mb    = Math.round(kb / 1024);
+          const chipC = mb < 100 ? 'chip-green' : mb < 300 ? 'chip-yellow' : 'chip-red';
+          const row   = document.createElement('div');
+          row.className = 'pkg-row';
+          row.innerHTML = `
+            <div class="pkg-num">${i+1}</div>
+            <div class="pkg-name" title="${pkg}">${pkg}</div>
+            <div class="pkg-size"><span class="chip ${chipC}">${mb} MB</span></div>
+            <div class="pkg-act">
+              <button class="btn btn-danger btn-sm" data-pkg="${pkg}">END</button>
+            </div>`;
+          row.querySelector('button').addEventListener('click', () => stopApp(pkg));
+          list.appendChild(row);
+        });
+      }
+      log(`RAM loaded · ${apps.length} processes`, 'ok');
+    } catch (e) { log('Error: ' + e.message, 'err'); }
+  }
+
+  async function stopApp(pkg) {
+    if (!await confirm('Force Stop', `Force stop "${pkg}"?`, 'Force Stop', 'btn-danger')) return;
+    try {
+      log(`Stopping ${pkg}…`, 'busy');
+      await adb.shell(`am force-stop ${pkg}`);
+      toast(`Stopped: ${pkg}`, 'success');
+      log('Done', 'ok');
+      loadRam();
+    } catch (e) { toast(e.message, 'error'); }
+  }
+
+  // ── Packages ──────────────────────────────────────
+  async function loadPackages() {
+    if (!adb) return;
+    log('Loading installed packages…', 'busy');
+    try {
+      const raw = await adb.shell('pm list packages');
+      allPackages = raw.split('\n')
+        .filter(l => l.startsWith('package:'))
+        .map(l => l.slice(8).trim())
+        .sort();
+      document.getElementById('badge-remove').textContent = allPackages.length + ' packages';
+      filterPackages();
+      log(`${allPackages.length} packages loaded`, 'ok');
+    } catch (e) { log('Error: ' + e.message, 'err'); }
+  }
+
+  function filterPackages() {
+    const q   = document.getElementById('search-remove').value.toLowerCase();
+    const filtered = q ? allPackages.filter(p => p.includes(q)) : allPackages;
+    document.getElementById('search-remove-count').textContent = filtered.length + ' shown';
+    renderList('remove-list', filtered, 'UNINSTALL', 'btn-danger', uninstallPkg);
+  }
+
+  async function uninstallPkg(pkg) {
+    if (!await confirm('Uninstall App', `Remove "${pkg}" for the current user?\n\nThis can be restored later.`, 'Uninstall', 'btn-danger')) return;
+    try {
+      log(`Uninstalling ${pkg}…`, 'busy');
+      await adb.shell(`pm uninstall --user 0 ${pkg}`);
+      toast(`Uninstalled: ${pkg}`, 'success');
+      log('Done', 'ok');
+      loadPackages();
+    } catch (e) { toast(e.message, 'error'); }
+  }
+
+  // ── Removed / Restore ─────────────────────────────
+  async function loadRemoved() {
+    if (!adb) return;
+    log('Loading removed packages…', 'busy');
+    try {
+      const [allRaw, instRaw, disRaw] = await Promise.all([
+        adb.shell('cmd package list packages -u'),
+        adb.shell('pm list packages'),
+        adb.shell('pm list packages -d'),
+      ]);
+
+      const parse = raw => new Set(
+        raw.split('\n').filter(l => l.includes(':')).map(l => l.split(':')[1].trim())
+      );
+
+      const all  = parse(allRaw);
+      const inst = parse(instRaw);
+      const dis  = parse(disRaw);
+
+      const removed = [...all].filter(p => !inst.has(p));
+      allRemoved = [...new Set([...removed, ...dis])].sort();
+
+      document.getElementById('badge-restore').textContent = allRemoved.length + ' removed';
+      filterRemoved();
+      log(`${allRemoved.length} removable packages found`, 'ok');
+    } catch (e) { log('Error: ' + e.message, 'err'); }
+  }
+
+  function filterRemoved() {
+    const q        = document.getElementById('search-restore').value.toLowerCase();
+    const filtered = q ? allRemoved.filter(p => p.includes(q)) : allRemoved;
+    document.getElementById('search-restore-count').textContent = filtered.length + ' shown';
+    renderList('restore-list', filtered, 'RESTORE', 'btn-success', restorePkg);
+  }
+
+  async function restorePkg(pkg) {
+    if (!await confirm('Restore App', `Restore "${pkg}"?`, 'Restore', 'btn-success')) return;
+    try {
+      log(`Restoring ${pkg}…`, 'busy');
+      await adb.shell(`cmd package install-existing ${pkg}`);
+      toast(`Restored: ${pkg}`, 'success');
+      log('Done', 'ok');
+      loadRemoved();
+    } catch (e) { toast(e.message, 'error'); }
+  }
+
+  // ── Generic list renderer ─────────────────────────
+  function renderList(containerId, pkgs, btnLabel, btnClass, action) {
+    const list = document.getElementById(containerId);
+    list.innerHTML = '';
+    if (!pkgs.length) {
+      list.innerHTML = '<div class="empty"><div class="empty-icon">◌</div>Nothing found</div>';
+      return;
+    }
+    pkgs.forEach((pkg, i) => {
+      const row = document.createElement('div');
+      row.className = 'pkg-row';
+      row.innerHTML = `
+        <div class="pkg-num">${i+1}</div>
+        <div class="pkg-name" title="${pkg}">${pkg}</div>
+        <div class="pkg-act">
+          <button class="btn ${btnClass} btn-sm" data-pkg="${pkg}">${btnLabel}</button>
+        </div>`;
+      row.querySelector('button').addEventListener('click', () => action(pkg));
+      list.appendChild(row);
+    });
+  }
+
+  // ── Init ──────────────────────────────────────────
+  function init() {
+    initNav();
+    document.getElementById('btn-connect').addEventListener('click', connectDevice);
+    document.getElementById('btn-connect-big').addEventListener('click', connectDevice);
+    document.getElementById('btn-disconnect').addEventListener('click', disconnect);
+
+    document.getElementById('search-remove').addEventListener('input', filterPackages);
+    document.getElementById('search-restore').addEventListener('input', filterRemoved);
+
+    // overlay dismiss on background click
+    document.getElementById('overlay').addEventListener('click', e => {
+      if (e.target === document.getElementById('overlay')) modalResolve(false);
+    });
+  }
+
+  return {
+    init,
+    loadDevice,
+    loadRam,
+    loadPackages,
+    loadRemoved,
+    filterPackages,
+    filterRemoved,
+    modalResolve,
+    connectDevice,
+  };
+})();
+
+App.init();
+</script>
+</body>
+</html>
